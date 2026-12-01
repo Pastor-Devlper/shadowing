@@ -31,14 +31,41 @@ Rules:
 - Exactly 3 dialogues.
 - Each dialogue has exactly 6 lines.
 - Speakers strictly alternate, starting with "A".
-- Everyday, high-frequency situations, distinct from each other.
-- Make each situation SPECIFIC, not a generic category: "안 맞는 재킷 환불하기" beats "쇼핑하기", "치과 예약 미루기" beats "전화 통화". Generic scenarios are what makes every day look the same.
-- Pull from a wide range across days: work, phone calls, travel, health, neighbors, hobbies, school, banking, repairs, restaurants, transport, apartment life, customer service, catching up with friends, deliveries, weather, pets, moving, appointments.
-- Rotate the conversational purpose too, not just the setting. Don't default to "A asks B to book/check/confirm/schedule something" every time — also use complaining, giving advice, disagreeing or negotiating, sharing surprising news, apologizing, congratulating, casual catching-up, giving directions/instructions, expressing worry, venting, small talk. Across the 3 dialogues, no two should share the same purpose.
+- The user message assigns each dialogue a topic and a conversational purpose. Follow that assignment exactly for each dialogue — don't swap topics/purposes between dialogues or substitute your own.
+- Make each situation SPECIFIC within its assigned topic, not a generic restatement of the topic: for topic "shopping", "안 맞는 재킷 환불하기" beats "쇼핑하기".
 - English: natural, spoken, contractions welcome, 1 sentence per line, not textbook-stiff.
 - "kr": natural Korean that a native would actually say, not a literal gloss.
 - "title": a short Korean phrase.
 - Output valid JSON only. No markdown, no commentary.`;
+
+// Topic x purpose pairs are chosen in code (not left to the model) so three
+// dialogues in a row can't all land on the same "A asks B to book/check/
+// confirm something" shape even when the model is being lazy.
+const TOPICS = [
+  "work", "phone calls", "travel", "health/doctor", "neighbors", "hobbies",
+  "school", "banking", "repairs", "restaurants", "public transport",
+  "apartment/housing", "customer service", "catching up with friends",
+  "deliveries", "weather", "pets", "moving", "family", "money/finance",
+  "shopping", "online classes", "gym/exercise",
+];
+
+const PURPOSES = [
+  "complaining", "asking for advice", "disagreeing or negotiating",
+  "sharing surprising news", "apologizing", "congratulating",
+  "casual small talk", "giving directions or instructions",
+  "expressing worry", "venting", "making a request or favor",
+  "confirming information", "making plans", "declining an invitation",
+  "comforting someone", "making a suggestion",
+];
+
+function pickN<T>(arr: readonly T[], n: number): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, n);
+}
 
 interface RawLine {
   who?: string;
@@ -98,6 +125,11 @@ async function generateDialogueText(date: string, avoid: string[]): Promise<Dial
         .map((t) => `- ${t}`)
         .join("\n")}`
     : "";
+  const topics = pickN(TOPICS, 3);
+  const purposes = pickN(PURPOSES, 3);
+  const assignments = topics
+    .map((topic, i) => `${i + 1}번 대화: topic="${topic}", purpose="${purposes[i]}"`)
+    .join("\n");
   const res = await getOpenAI().chat.completions.create({
     model: TEXT_MODEL,
     temperature: 0.9,
@@ -106,7 +138,7 @@ async function generateDialogueText(date: string, avoid: string[]): Promise<Dial
       { role: "system", content: SYSTEM_PROMPT },
       {
         role: "user",
-        content: `오늘 날짜는 ${date} 입니다. 오늘의 섀도잉 대화 3개를 만들어 주세요.${avoidBlock}`,
+        content: `오늘 날짜는 ${date} 입니다. 오늘의 섀도잉 대화 3개를 만들어 주세요.\n\n${assignments}${avoidBlock}`,
       },
     ],
   });

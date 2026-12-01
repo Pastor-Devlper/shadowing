@@ -5,7 +5,7 @@ import { getDb } from "./mongodb";
 /**
  * Single source of truth for the dialogues to show "as of" a given date.
  *
- * Content is generated only on some days (Mon/Wed/Fri), so this returns the
+ * Content is generated only on some days (Mon/Thu), so this returns the
  * most recent document with `date <= asOf` — i.e. the latest generated set
  * stays on screen until the next generation day. `date` in the response is the
  * content's actual generation date (which day's dialogues these are).
